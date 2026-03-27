@@ -1,0 +1,14 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "uNSzHN2p0VhisjWBwzPDz"
+uri = "file://hacker-dashboard-src.zip"
+type = "unspecified"
+title = "Hacker Dashboard — Source Code (.tar.gz)"
+
+[[outputs]]
+id = "2O6acmvohIdvKWiYVUyBl"
+uri = "file://hacker-dashboard-src.tar.gz"
+type = "unspecified"
+title = "Hacker Dashboard — Source Code (tar.gz)"
