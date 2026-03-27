@@ -10,6 +10,7 @@ import Dashboard from "@/pages/Dashboard";
 import Notes from "@/pages/Notes";
 import Library from "@/pages/Library";
 import Tools from "@/pages/Tools";
+import Commands from "@/pages/Commands";
 import AIEngine from "@/pages/AIEngine";
 import NotFound from "@/pages/not-found";
 
@@ -44,6 +45,7 @@ function Router() {
       <Route path="/notes" component={() => <ProtectedRoute component={Notes} />} />
       <Route path="/library" component={() => <ProtectedRoute component={Library} />} />
       <Route path="/tools" component={() => <ProtectedRoute component={Tools} />} />
+      <Route path="/commands" component={() => <ProtectedRoute component={Commands} />} />
       <Route path="/ai-engine" component={() => <ProtectedRoute component={AIEngine} />} />
       
       {/* Catch-all for protected routes */}
