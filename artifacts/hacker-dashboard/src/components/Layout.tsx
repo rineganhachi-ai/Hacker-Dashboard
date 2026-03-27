@@ -3,7 +3,7 @@ import { Link, useLocation } from 'wouter';
 import { MatrixRain } from './MatrixRain';
 import { GlitchText } from './HackerUI';
 import { useAuth } from '@/lib/auth';
-import { Terminal, BookOpen, Database, Wrench, Cpu, LogOut, FileCode2 } from 'lucide-react';
+import { Terminal, BookOpen, Database, Wrench, Cpu, LogOut, FileCode2, Zap, Lock, Globe } from 'lucide-react';
 
 interface LayoutProps {
   children: ReactNode;
@@ -19,6 +19,9 @@ export function Layout({ children }: LayoutProps) {
     { path: '/library', label: 'LIB_CORE', icon: Database },
     { path: '/tools', label: 'TOOL_BOX', icon: Wrench },
     { path: '/commands', label: 'CMD_REF', icon: FileCode2 },
+    { path: '/payload-lab', label: 'PAYLOAD_LAB', icon: Zap },
+    { path: '/crypto-tools', label: 'CRYPTO_TOOLS', icon: Lock },
+    { path: '/net-tools', label: 'NET_TOOLS', icon: Globe },
     { path: '/ai-engine', label: 'AI_NEXUS', icon: Cpu },
   ];
 
