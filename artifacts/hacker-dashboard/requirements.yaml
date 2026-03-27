@@ -1,0 +1,9 @@
+packages:
+  "framer-motion": "For smooth page transitions and glitch animation orchestration"
+  "recharts": "For rendering the fake real-time network traffic charts in the dashboard"
+  "date-fns": "For formatting timestamps in hacker logs and note creation dates"
+  "lucide-react": "For UI icons in the sidebar and action buttons"
+
+notes:
+  - Using generated Orval hooks from @workspace/api-client-react for all API calls
+  - Authentication is mocked using localStorage with key 'nexus_authenticated' and passcode '0xDEADBEEF'

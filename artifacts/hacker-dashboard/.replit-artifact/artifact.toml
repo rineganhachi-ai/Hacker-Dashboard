@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Hacker Dashboard"
+version = "1.0.0"
+id = "artifacts/hacker-dashboard"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23613
+
+[services.development]
+run = "pnpm --filter @workspace/hacker-dashboard run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/hacker-dashboard", "run", "build" ]
+publicDir = "artifacts/hacker-dashboard/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23613"
+BASE_PATH = "/"

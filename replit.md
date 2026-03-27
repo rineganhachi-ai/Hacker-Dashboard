@@ -4,6 +4,16 @@
 
 pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
 
+## Main Application: Hacker Dashboard
+
+An extreme dark hacker-themed personal dashboard at `/` with:
+- **Login**: Matrix rain background, access code = `0xDEADBEEF`
+- **Dashboard**: Live streaming fake terminal logs, stats, network chart
+- **Notes**: CRUD notes with categories (exploit, snippet, command, payload, reference, note)
+- **Library**: Store coding libraries/tools/resources
+- **Tools**: Static reference for hacker/developer tools
+- **AI Engine**: Static reference for AI/LLM tools and APIs
+
 ## Stack
 
 - **Monorepo tool**: pnpm workspaces
