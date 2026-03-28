@@ -54,7 +54,7 @@ export default function Login() {
         
         <div className="text-center mb-8">
           <Terminal className={`w-12 h-12 mx-auto mb-4 ${status === 'denied' ? 'text-danger' : 'text-primary'}`} />
-          <GlitchText text="NEXUS_CORE // LOGIN" className={`text-3xl ${status === 'denied' ? 'text-danger hacker-glow-danger' : 'text-primary hacker-glow'}`} />
+          <GlitchText text="ARZ_CYBER // LOGIN" className={`text-3xl ${status === 'denied' ? 'text-danger hacker-glow-danger' : 'text-primary hacker-glow'}`} />
           <p className="mt-2 text-sm text-primary/60">AUTHORIZED PERSONNEL ONLY</p>
         </div>
 
