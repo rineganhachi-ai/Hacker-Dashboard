@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  ReactNode,
+} from "react";
 
 interface AuthContextType {
   isAuthenticated: boolean;
@@ -13,16 +19,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    const stored = localStorage.getItem('nexus_authenticated');
-    if (stored === 'true') {
+    const stored = localStorage.getItem("nexus_authenticated");
+    if (stored === "true") {
       setIsAuthenticated(true);
     }
     setIsLoaded(true);
   }, []);
 
   const login = (code: string) => {
-    if (code === '0xDEADBEEF') {
-      localStorage.setItem('nexus_authenticated', 'true');
+    if (code === "arunrajhacking***75982") {
+      localStorage.setItem("nexus_authenticated", "true");
       setIsAuthenticated(true);
       return true;
     }
@@ -30,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
-    localStorage.removeItem('nexus_authenticated');
+    localStorage.removeItem("nexus_authenticated");
     setIsAuthenticated(false);
   };
 
@@ -46,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
 }
