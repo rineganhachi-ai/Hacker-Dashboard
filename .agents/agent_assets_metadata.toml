@@ -18,3 +18,9 @@ id = "1F6s_rdp7eQTfNJjN3Lur"
 uri = "file://nexus-dashboard-vercel.tar.gz"
 type = "unspecified"
 title = "NEXUS_CORE — Vercel Ready Package"
+
+[[outputs]]
+id = "2fg8rUpsveqq9SaIQZQC5"
+uri = "file://nexus-dashboard-localhost.tar.gz"
+type = "unspecified"
+title = "NEXUS_CORE — Siap Jalan di Localhost (npm run dev)"
