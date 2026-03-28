@@ -19,3 +19,4 @@
 
 export * from "./notes";
 export * from "./libraries";
+export * from "./files";

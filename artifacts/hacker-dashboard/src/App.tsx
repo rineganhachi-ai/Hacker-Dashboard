@@ -14,6 +14,7 @@ import Commands from "@/pages/Commands";
 import PayloadLab from "@/pages/PayloadLab";
 import CryptoTools from "@/pages/CryptoTools";
 import NetTools from "@/pages/NetTools";
+import FileVault from "@/pages/FileVault";
 import AIEngine from "@/pages/AIEngine";
 import NotFound from "@/pages/not-found";
 
@@ -52,6 +53,7 @@ function Router() {
       <Route path="/payload-lab" component={() => <ProtectedRoute component={PayloadLab} />} />
       <Route path="/crypto-tools" component={() => <ProtectedRoute component={CryptoTools} />} />
       <Route path="/net-tools" component={() => <ProtectedRoute component={NetTools} />} />
+      <Route path="/file-vault" component={() => <ProtectedRoute component={FileVault} />} />
       <Route path="/ai-engine" component={() => <ProtectedRoute component={AIEngine} />} />
       
       {/* Catch-all for protected routes */}
