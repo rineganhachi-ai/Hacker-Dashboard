@@ -2,7 +2,7 @@ import { useState, useRef, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { GlitchText } from '@/components/HackerUI';
 import {
-  Upload, Download, Trash2, Eye, EyeOff, FolderOpen, Folder,
+  Upload, Download, Trash2, Eye, FolderOpen, Folder,
   FileCode, FileText, File, Search, Plus, X, Check, Lock, AlertTriangle
 } from 'lucide-react';
 
@@ -46,13 +46,33 @@ const EXT_MAP: Record<string, { color: string; label: string }> = {
   lua: { color: '#000080', label: 'Lua' },
   kt: { color: '#A97BFF', label: 'Kotlin' },
   swift: { color: '#F05138', label: 'Swift' },
+  zip: { color: '#f59e0b', label: 'ZIP' },
+  rar: { color: '#f59e0b', label: 'RAR' },
+  '7z': { color: '#f59e0b', label: '7Z' },
+  tar: { color: '#f59e0b', label: 'TAR' },
+  gz: { color: '#f59e0b', label: 'GZIP' },
+  pdf: { color: '#ef4444', label: 'PDF' },
+  png: { color: '#10b981', label: 'PNG' },
+  jpg: { color: '#10b981', label: 'JPG' },
+  jpeg: { color: '#10b981', label: 'JPEG' },
+  gif: { color: '#10b981', label: 'GIF' },
+  webp: { color: '#10b981', label: 'WEBP' },
 };
 
+const BINARY_EXTS = new Set([
+  'zip','rar','7z','tar','gz','bz2','xz',
+  'png','jpg','jpeg','gif','webp','bmp','ico','svg',
+  'pdf','doc','docx','xls','xlsx','ppt','pptx',
+  'exe','bin','so','dll','dmg','iso',
+  'mp3','mp4','wav','avi','mkv','mov',
+  'ttf','otf','woff','woff2',
+]);
+
 function getExt(name: string) {
-  return name.split('.').pop()?.toLowerCase() || 'txt';
+  return name.split('.').pop()?.toLowerCase() || '';
 }
 function getExtInfo(name: string) {
-  return EXT_MAP[getExt(name)] ?? { color: '#888888', label: getExt(name).toUpperCase() };
+  return EXT_MAP[getExt(name)] ?? { color: '#888888', label: (getExt(name) || 'FILE').toUpperCase() };
 }
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -60,14 +80,45 @@ function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 function formatDate(d: string) {
-  return new Date(d).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return new Date(d).toLocaleString('id-ID', {
+    day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
+}
+function isBinaryFile(mimeType: string, name: string): boolean {
+  const ext = getExt(name);
+  if (BINARY_EXTS.has(ext)) return true;
+  if (!mimeType) return false;
+  return (
+    !mimeType.startsWith('text/') &&
+    !mimeType.includes('json') &&
+    !mimeType.includes('xml') &&
+    !mimeType.includes('javascript') &&
+    !mimeType.includes('typescript')
+  );
 }
 function FileIcon({ name, size = 16 }: { name: string; size?: number }) {
   const ext = getExt(name);
   const { color } = getExtInfo(name);
-  const isCode = Object.keys(EXT_MAP).filter(e => !['txt', 'md'].includes(e)).includes(ext);
+  const isCode = Object.keys(EXT_MAP)
+    .filter(e => !['txt','md','zip','rar','7z','tar','gz','pdf','png','jpg','jpeg','gif','webp'].includes(e))
+    .includes(ext);
   const Icon = isCode ? FileCode : ext === 'md' || ext === 'txt' ? FileText : File;
   return <Icon style={{ color }} width={size} height={size} />;
+}
+
+// ── Read file as base64 ───────────────────────────────────────────────────────
+function readAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      // result = "data:application/zip;base64,<data>"
+      resolve(result.split(',')[1]);
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file'));
+    reader.readAsDataURL(file);
+  });
 }
 
 // ── API Calls ─────────────────────────────────────────────────────────────────
@@ -80,13 +131,19 @@ async function fetchFiles(folder?: string, search?: string): Promise<VaultFile[]
   return res.json();
 }
 
-async function fetchFileContent(id: number): Promise<{ content: string; name: string; mimeType: string }> {
+async function fetchFileContent(id: number): Promise<{ content: string; name: string; mimeType: string; isBase64?: boolean }> {
   const res = await fetch(`/api/files/${id}/content`);
   if (!res.ok) throw new Error('Gagal mengambil konten file');
   return res.json();
 }
 
-async function uploadFile(data: { name: string; folder: string; mimeType: string; content: string }): Promise<VaultFile> {
+async function uploadFile(data: {
+  name: string;
+  folder: string;
+  mimeType: string;
+  content: string;
+  isBase64?: boolean;
+}): Promise<VaultFile> {
   const res = await fetch('/api/files', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -113,7 +170,15 @@ function PreviewModal({ file, onClose }: { file: VaultFile; onClose: () => void 
 
   const handleDownload = () => {
     if (!data) return;
-    const blob = new Blob([data.content], { type: data.mimeType });
+    let blob: Blob;
+    if (data.isBase64) {
+      const binary = atob(data.content);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      blob = new Blob([bytes], { type: data.mimeType });
+    } else {
+      blob = new Blob([data.content], { type: data.mimeType });
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -122,7 +187,8 @@ function PreviewModal({ file, onClose }: { file: VaultFile; onClose: () => void 
     URL.revokeObjectURL(url);
   };
 
-  const lines = data?.content.split('\n') ?? [];
+  const isBin = data?.isBase64 || isBinaryFile(file.mimeType, file.name);
+  const lines = (!isBin && data?.content) ? data.content.split('\n') : [];
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.85)' }}>
@@ -131,7 +197,8 @@ function PreviewModal({ file, onClose }: { file: VaultFile; onClose: () => void 
         <div className="flex items-center gap-3 px-4 py-3 border-b border-primary/20 bg-black/60 flex-shrink-0">
           <FileIcon name={file.name} size={16} />
           <span className="text-primary font-mono text-sm">{file.name}</span>
-          <span className="text-[10px] px-1.5 py-0.5 border border-current/30 font-mono" style={{ color: getExtInfo(file.name).color }}>
+          <span className="text-[10px] px-1.5 py-0.5 border border-current/30 font-mono"
+            style={{ color: getExtInfo(file.name).color }}>
             {getExtInfo(file.name).label}
           </span>
           <span className="text-primary/40 text-xs ml-1">{formatSize(file.size)}</span>
@@ -151,13 +218,21 @@ function PreviewModal({ file, onClose }: { file: VaultFile; onClose: () => void 
         <div className="flex-1 overflow-auto font-mono text-xs">
           {isLoading && <div className="flex items-center justify-center h-40 text-primary/40">LOADING...</div>}
           {error && <div className="flex items-center justify-center h-40 text-red-400/70">ERROR: Gagal memuat konten</div>}
-          {data && (
+          {data && isBin && (
+            <div className="flex flex-col items-center justify-center h-40 gap-3 text-primary/40">
+              <FileIcon name={file.name} size={40} />
+              <p className="text-sm">File binary — tidak bisa di-preview</p>
+              <button onClick={handleDownload}
+                className="text-xs px-4 py-2 border border-accent/50 text-accent hover:bg-accent/10 transition-colors">
+                <Download className="w-3 h-3 inline mr-1" /> DOWNLOAD FILE
+              </button>
+            </div>
+          )}
+          {data && !isBin && (
             <div className="flex">
-              {/* Line numbers */}
               <div className="flex-shrink-0 text-right pr-4 pl-4 py-4 text-primary/20 select-none border-r border-primary/10 bg-primary/5 min-w-[4rem]">
                 {lines.map((_, i) => <div key={i}>{i + 1}</div>)}
               </div>
-              {/* Code */}
               <pre className="flex-1 p-4 text-primary/85 leading-relaxed overflow-x-auto whitespace-pre">
                 {data.content}
               </pre>
@@ -174,26 +249,47 @@ function UploadZone({ folder, onClose }: { folder: string; onClose: () => void }
   const qc = useQueryClient();
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
   const [results, setResults] = useState<{ name: string; ok: boolean; msg?: string }[]>([]);
   const [targetFolder, setTargetFolder] = useState(folder === 'all' ? '/' : folder);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
 
-  const processFiles = useCallback(async (fileList: FileList) => {
-    if (!fileList.length) return;
+  const processFiles = useCallback(async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    if (!files.length) return;
     setUploading(true);
     setResults([]);
-    const newResults: typeof results = [];
+    setUploadProgress({ current: 0, total: files.length });
+    const newResults: { name: string; ok: boolean; msg?: string }[] = [];
 
-    for (const file of Array.from(fileList)) {
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      setUploadProgress({ current: i + 1, total: files.length });
       try {
-        const content = await file.text();
+        const binary = isBinaryFile(file.type, file.name);
+        const content = binary ? await readAsBase64(file) : await file.text();
+
+        // Untuk upload folder, pertahankan struktur path relatif
+        const relativePath = (file as any).webkitRelativePath as string | undefined;
+        let finalFolder = targetFolder || '/';
+        if (relativePath) {
+          // Ambil folder path dari relative path (buang nama file di akhir)
+          const parts = relativePath.split('/');
+          parts.pop(); // hapus nama file
+          if (parts.length > 0) {
+            finalFolder = (targetFolder || '').replace(/\/$/, '') + '/' + parts.join('/');
+          }
+        }
+
         await uploadFile({
           name: file.name,
-          folder: targetFolder || '/',
-          mimeType: file.type || 'text/plain',
+          folder: finalFolder || '/',
+          mimeType: file.type || (binary ? 'application/octet-stream' : 'text/plain'),
           content,
+          isBase64: binary,
         });
-        newResults.push({ name: file.name, ok: true });
+        newResults.push({ name: relativePath || file.name, ok: true });
       } catch (err: any) {
         newResults.push({ name: file.name, ok: false, msg: err.message });
       }
@@ -201,14 +297,74 @@ function UploadZone({ folder, onClose }: { folder: string; onClose: () => void }
 
     setResults(newResults);
     setUploading(false);
+    setUploadProgress(null);
     qc.invalidateQueries({ queryKey: ['vault-files'] });
   }, [targetFolder, qc]);
 
-  const onDrop = useCallback((e: React.DragEvent) => {
+  // Drag & Drop — support folder via DataTransferItemList
+  const onDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(true);
+  }, []);
+
+  const onDragLeave = useCallback(() => setDragging(false), []);
+
+  const onDrop = useCallback(async (e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
-    if (e.dataTransfer.files) processFiles(e.dataTransfer.files);
+
+    // Coba baca folder via DataTransferItemList (support nested folder)
+    const items = Array.from(e.dataTransfer.items);
+    const allFiles: File[] = [];
+
+    const readEntry = (entry: FileSystemEntry): Promise<void> => {
+      return new Promise((resolve) => {
+        if (entry.isFile) {
+          (entry as FileSystemFileEntry).file((f) => {
+            // Tambahkan relative path sebagai property
+            Object.defineProperty(f, 'webkitRelativePath', {
+              value: entry.fullPath.replace(/^\//, ''),
+              writable: false,
+            });
+            allFiles.push(f);
+            resolve();
+          }, () => resolve());
+        } else if (entry.isDirectory) {
+          const reader = (entry as FileSystemDirectoryEntry).createReader();
+          const readAll = () => {
+            reader.readEntries(async (entries) => {
+              if (!entries.length) return resolve();
+              await Promise.all(entries.map(readEntry));
+              readAll();
+            }, () => resolve());
+          };
+          readAll();
+        } else {
+          resolve();
+        }
+      });
+    };
+
+    const hasEntries = items.some(item => item.webkitGetAsEntry);
+    if (hasEntries) {
+      const entries = items
+        .map(item => item.webkitGetAsEntry())
+        .filter(Boolean) as FileSystemEntry[];
+      await Promise.all(entries.map(readEntry));
+      if (allFiles.length) {
+        processFiles(allFiles);
+        return;
+      }
+    }
+
+    // Fallback ke FileList biasa
+    if (e.dataTransfer.files.length) {
+      processFiles(e.dataTransfer.files);
+    }
   }, [processFiles]);
+
+  const successCount = results.filter(r => r.ok).length;
+  const failCount = results.filter(r => !r.ok).length;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.85)' }}>
@@ -227,40 +383,96 @@ function UploadZone({ folder, onClose }: { folder: string; onClose: () => void }
             placeholder="/nama-folder"
             className="w-full bg-black border border-primary/30 text-primary text-xs p-2 font-mono outline-none focus:border-primary/70"
           />
-          <p className="text-[10px] text-primary/30">Contoh: /exploits, /recon, /tools — kosongkan untuk folder root /</p>
+          <p className="text-[10px] text-primary/30">Contoh: /exploits, /recon — kosongkan untuk root /</p>
         </div>
 
         {/* Drop zone */}
         <div
-          onDragOver={e => { e.preventDefault(); setDragging(true); }}
-          onDragLeave={() => setDragging(false)}
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
           onDrop={onDrop}
-          onClick={() => inputRef.current?.click()}
-          className={`border-2 border-dashed p-10 text-center cursor-pointer transition-all ${dragging ? 'border-primary bg-primary/10' : 'border-primary/30 hover:border-primary/60 hover:bg-primary/5'}`}
+          className={`border-2 border-dashed p-8 text-center transition-all ${dragging ? 'border-primary bg-primary/10' : 'border-primary/30 hover:border-primary/50 hover:bg-primary/5'}`}
         >
-          <Upload className="w-8 h-8 mx-auto mb-3 text-primary/40" />
-          <p className="text-sm text-primary/60 font-mono">DROP FILE DI SINI</p>
-          <p className="text-xs text-primary/30 mt-1">atau klik untuk pilih file</p>
-          <p className="text-[10px] text-primary/20 mt-2">Semua jenis file • Maks 2MB per file</p>
-          <input ref={inputRef} type="file" multiple className="hidden"
-            onChange={e => { if (e.target.files) processFiles(e.target.files); }} />
+          <Upload className={`w-8 h-8 mx-auto mb-3 transition-colors ${dragging ? 'text-primary' : 'text-primary/40'}`} />
+          <p className="text-sm text-primary/60 font-mono">DROP FILE / FOLDER DI SINI</p>
+          <p className="text-xs text-primary/30 mt-1">Support ZIP, folder, dan semua jenis file</p>
         </div>
 
-        {uploading && (
-          <div className="text-center text-primary/60 text-sm animate-pulse">MENGUPLOAD...</div>
+        {/* Tombol pilih */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="flex items-center justify-center gap-2 text-xs py-2.5 border border-primary/40 text-primary/70 hover:text-primary hover:border-primary/70 transition-colors disabled:opacity-40"
+          >
+            <Upload className="w-3.5 h-3.5" /> PILIH FILE
+          </button>
+          <button
+            onClick={() => folderInputRef.current?.click()}
+            disabled={uploading}
+            className="flex items-center justify-center gap-2 text-xs py-2.5 border border-accent/40 text-accent/70 hover:text-accent hover:border-accent/70 transition-colors disabled:opacity-40"
+          >
+            <Folder className="w-3.5 h-3.5" /> PILIH FOLDER
+          </button>
+        </div>
+
+        {/* Hidden inputs */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept="*/*"
+          className="hidden"
+          onChange={e => { if (e.target.files) processFiles(e.target.files); e.target.value = ''; }}
+        />
+        {/* @ts-ignore — webkitdirectory tidak ada di React types tapi didukung semua browser modern */}
+        <input
+          ref={folderInputRef}
+          type="file"
+          multiple
+          // @ts-ignore
+          webkitdirectory=""
+          mozdirectory=""
+          className="hidden"
+          onChange={e => { if (e.target.files) processFiles(e.target.files); e.target.value = ''; }}
+        />
+
+        {/* Progress */}
+        {uploading && uploadProgress && (
+          <div className="space-y-2">
+            <div className="flex justify-between text-[10px] text-primary/50">
+              <span className="animate-pulse">MENGUPLOAD...</span>
+              <span>{uploadProgress.current}/{uploadProgress.total}</span>
+            </div>
+            <div className="h-1 bg-primary/10 w-full">
+              <div
+                className="h-1 bg-primary transition-all duration-300"
+                style={{ width: `${(uploadProgress.current / uploadProgress.total) * 100}%` }}
+              />
+            </div>
+          </div>
         )}
 
-        {results.length > 0 && (
-          <div className="space-y-1 max-h-40 overflow-y-auto">
-            {results.map((r, i) => (
-              <div key={i} className={`flex items-center gap-2 text-xs p-1.5 ${r.ok ? 'text-green-400/80' : 'text-red-400/80'}`}>
-                {r.ok ? <Check className="w-3 h-3 flex-shrink-0" /> : <X className="w-3 h-3 flex-shrink-0" />}
-                <span className="font-mono truncate">{r.name}</span>
-                {r.msg && <span className="text-primary/40 truncate">{r.msg}</span>}
-              </div>
-            ))}
+        {/* Results */}
+        {results.length > 0 && !uploading && (
+          <div className="space-y-1">
+            <div className="flex gap-3 text-[10px] pb-1 border-b border-primary/10">
+              {successCount > 0 && <span className="text-green-400/70">✓ {successCount} berhasil</span>}
+              {failCount > 0 && <span className="text-red-400/70">✗ {failCount} gagal</span>}
+            </div>
+            <div className="max-h-36 overflow-y-auto space-y-0.5">
+              {results.map((r, i) => (
+                <div key={i} className={`flex items-center gap-2 text-xs py-1 ${r.ok ? 'text-green-400/70' : 'text-red-400/80'}`}>
+                  {r.ok
+                    ? <Check className="w-3 h-3 flex-shrink-0" />
+                    : <X className="w-3 h-3 flex-shrink-0" />}
+                  <span className="font-mono truncate flex-1">{r.name}</span>
+                  {r.msg && <span className="text-primary/30 text-[10px] truncate">{r.msg}</span>}
+                </div>
+              ))}
+            </div>
             <button onClick={onClose}
-              className="w-full mt-2 text-xs py-2 border border-primary/30 text-primary/60 hover:text-primary hover:border-primary/60 transition-colors">
+              className="w-full mt-1 text-xs py-2 border border-primary/30 text-primary/60 hover:text-primary hover:border-primary/60 transition-colors">
               SELESAI
             </button>
           </div>
@@ -357,7 +569,6 @@ export default function FileVault() {
     },
   });
 
-  // Derive folders list
   const { data: allFiles = [] } = useQuery({
     queryKey: ['vault-files', 'all', ''],
     queryFn: () => fetchFiles(),
@@ -368,7 +579,15 @@ export default function FileVault() {
 
   const handleDownload = async (file: VaultFile) => {
     const data = await fetchFileContent(file.id);
-    const blob = new Blob([data.content], { type: file.mimeType });
+    let blob: Blob;
+    if (data.isBase64) {
+      const binary = atob(data.content);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      blob = new Blob([bytes], { type: file.mimeType });
+    } else {
+      blob = new Blob([data.content], { type: file.mimeType });
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -433,7 +652,6 @@ export default function FileVault() {
             {search && <button onClick={() => setSearch('')} className="text-primary/30 hover:text-primary text-xs">✕</button>}
           </div>
 
-          {/* Files */}
           {isLoading && (
             <div className="text-center py-20 text-primary/40 text-sm animate-pulse">LOADING VAULT...</div>
           )}
@@ -448,7 +666,6 @@ export default function FileVault() {
 
           {files.length > 0 && (
             <div className="border border-primary/20 divide-y divide-primary/10">
-              {/* Table header */}
               <div className="grid grid-cols-12 gap-2 px-3 py-2 text-[10px] text-primary/30 tracking-widest">
                 <div className="col-span-5">NAMA FILE</div>
                 <div className="col-span-2">FOLDER</div>
@@ -463,31 +680,22 @@ export default function FileVault() {
 
                 return (
                   <div key={file.id} className="grid grid-cols-12 gap-2 px-3 py-2.5 hover:bg-primary/5 transition-colors items-center group">
-                    {/* Name */}
                     <div className="col-span-5 flex items-center gap-2 min-w-0">
                       <FileIcon name={file.name} size={14} />
                       <span className="text-primary/85 text-xs font-mono truncate">{file.name}</span>
                     </div>
-
-                    {/* Folder */}
                     <div className="col-span-2">
                       <span className="text-[10px] text-primary/40 font-mono truncate">{file.folder}</span>
                     </div>
-
-                    {/* Type badge */}
                     <div className="col-span-2">
                       <span className="text-[10px] px-1.5 py-0.5 border border-current/20 font-mono"
                         style={{ color: extInfo.color }}>
                         {extInfo.label}
                       </span>
                     </div>
-
-                    {/* Size */}
                     <div className="col-span-1 text-right">
                       <span className="text-[10px] text-primary/40">{formatSize(file.size)}</span>
                     </div>
-
-                    {/* Actions */}
                     <div className="col-span-2 flex items-center justify-end gap-1">
                       {isDeleting ? (
                         <>
@@ -523,7 +731,6 @@ export default function FileVault() {
             </div>
           )}
 
-          {/* Stats footer */}
           {files.length > 0 && (
             <div className="flex items-center gap-4 text-[10px] text-primary/25 pt-1">
               <span>{files.length} file ditampilkan</span>
@@ -535,7 +742,7 @@ export default function FileVault() {
 
       {/* Modals */}
       {preview && <PreviewModal file={preview} onClose={() => setPreview(null)} />}
-      {showUpload && <UploadZone folder={activeFolder} onClose={() => { setShowUpload(false); }} />}
+      {showUpload && <UploadZone folder={activeFolder} onClose={() => setShowUpload(false)} />}
       {showNew && <NewFileModal folder={activeFolder} onClose={() => setShowNew(false)} />}
     </div>
   );
