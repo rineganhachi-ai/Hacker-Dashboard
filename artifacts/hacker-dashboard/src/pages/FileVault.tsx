@@ -161,6 +161,12 @@ async function deleteFile(id: number): Promise<void> {
   if (!res.ok) throw new Error('Gagal menghapus file');
 }
 
+async function deleteFolderFiles(folder: string): Promise<void> {
+  // Hapus semua file dalam folder satu per satu
+  const files = await fetchFiles(folder);
+  await Promise.all(files.map(f => deleteFile(f.id)));
+}
+
 // ── Preview Modal ─────────────────────────────────────────────────────────────
 function PreviewModal({ file, onClose }: { file: VaultFile; onClose: () => void }) {
   const { data, isLoading, error } = useQuery({
@@ -555,6 +561,8 @@ export default function FileVault() {
   const [showUpload, setShowUpload] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
+  const [deleteFolderConfirm, setDeleteFolderConfirm] = useState<string | null>(null);
+  const [deletingFolder, setDeletingFolder] = useState(false);
 
   const { data: files = [], isLoading } = useQuery({
     queryKey: ['vault-files', activeFolder, search],
@@ -596,6 +604,20 @@ export default function FileVault() {
     URL.revokeObjectURL(url);
   };
 
+  const handleDeleteFolder = async (folder: string) => {
+    setDeletingFolder(true);
+    try {
+      await deleteFolderFiles(folder);
+      qc.invalidateQueries({ queryKey: ['vault-files'] });
+      setActiveFolder('all');
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setDeletingFolder(false);
+      setDeleteFolderConfirm(null);
+    }
+  };
+
   return (
     <div className="space-y-5 pb-10">
       {/* Header */}
@@ -625,16 +647,30 @@ export default function FileVault() {
           <div className="text-[10px] text-primary/40 tracking-widest px-2 pb-2">FOLDERS</div>
           {folders.map(f => {
             const count = f === 'all' ? allFiles.length : allFiles.filter(file => file.folder === f).length;
+            const isActive = activeFolder === f;
             return (
-              <button key={f} onClick={() => setActiveFolder(f)}
-                className={`w-full flex items-center gap-2 px-2 py-1.5 text-xs text-left transition-colors font-mono ${activeFolder === f ? 'bg-primary/10 text-primary' : 'text-primary/50 hover:text-primary hover:bg-primary/5'}`}
-              >
-                {f === 'all'
-                  ? <FolderOpen className="w-3.5 h-3.5 flex-shrink-0" />
-                  : <Folder className="w-3.5 h-3.5 flex-shrink-0" />}
-                <span className="truncate">{f === 'all' ? 'Semua File' : f}</span>
-                <span className="ml-auto text-[10px] text-primary/30">{count}</span>
-              </button>
+              <div key={f} className={`group flex items-center gap-1 transition-colors ${isActive ? 'bg-primary/10' : 'hover:bg-primary/5'}`}>
+                <button
+                  onClick={() => setActiveFolder(f)}
+                  className={`flex items-center gap-2 flex-1 min-w-0 px-2 py-1.5 text-xs text-left font-mono ${isActive ? 'text-primary' : 'text-primary/50 hover:text-primary'}`}
+                >
+                  {f === 'all'
+                    ? <FolderOpen className="w-3.5 h-3.5 flex-shrink-0" />
+                    : <Folder className="w-3.5 h-3.5 flex-shrink-0" />}
+                  <span className="truncate">{f === 'all' ? 'Semua File' : f}</span>
+                  <span className="ml-auto text-[10px] text-primary/30">{count}</span>
+                </button>
+                {/* Tombol hapus folder — hanya untuk folder bukan "all" */}
+                {f !== 'all' && (
+                  <button
+                    onClick={() => setDeleteFolderConfirm(f)}
+                    title={`Hapus folder ${f}`}
+                    className="flex-shrink-0 pr-1.5 opacity-0 group-hover:opacity-100 transition-opacity text-primary/20 hover:text-red-400"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
             );
           })}
         </aside>
@@ -744,6 +780,49 @@ export default function FileVault() {
       {preview && <PreviewModal file={preview} onClose={() => setPreview(null)} />}
       {showUpload && <UploadZone folder={activeFolder} onClose={() => setShowUpload(false)} />}
       {showNew && <NewFileModal folder={activeFolder} onClose={() => setShowNew(false)} />}
+
+      {/* Modal konfirmasi hapus folder */}
+      {deleteFolderConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.85)' }}>
+          <div className="w-full max-w-sm border border-red-400/40 bg-black p-6 space-y-4">
+            <div className="flex items-center gap-2 text-red-400">
+              <Trash2 className="w-4 h-4" />
+              <span className="font-mono text-sm tracking-wider">HAPUS FOLDER</span>
+            </div>
+            <div className="space-y-1">
+              <p className="text-primary/70 text-xs">Folder yang akan dihapus:</p>
+              <p className="text-primary font-mono text-sm border border-primary/20 px-3 py-2 bg-primary/5">
+                {deleteFolderConfirm}
+              </p>
+              <p className="text-primary/40 text-[11px]">
+                Semua <span className="text-red-400/70">
+                  {allFiles.filter(f => f.folder === deleteFolderConfirm).length} file
+                </span> di dalam folder ini akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.
+              </p>
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button
+                onClick={() => setDeleteFolderConfirm(null)}
+                disabled={deletingFolder}
+                className="flex-1 text-xs py-2 border border-primary/20 text-primary/50 hover:text-primary hover:border-primary/40 transition-colors disabled:opacity-40"
+              >
+                BATAL
+              </button>
+              <button
+                onClick={() => handleDeleteFolder(deleteFolderConfirm)}
+                disabled={deletingFolder}
+                className="flex-1 text-xs py-2 border border-red-400/50 text-red-400 hover:bg-red-400/10 transition-colors disabled:opacity-40 flex items-center justify-center gap-1.5"
+              >
+                {deletingFolder ? (
+                  <><span className="animate-pulse">MENGHAPUS...</span></>
+                ) : (
+                  <><Trash2 className="w-3 h-3" /> HAPUS SEMUA</>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
