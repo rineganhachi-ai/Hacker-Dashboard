@@ -25,7 +25,7 @@ An extreme dark hacker-themed personal dashboard at `/` with:
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
-
+index.ts
 ## Structure
 
 ```text

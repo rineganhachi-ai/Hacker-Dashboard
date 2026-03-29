@@ -6,8 +6,11 @@ const router: IRouter = Router();
 
 router.get("/notes", async (req, res) => {
   try {
-    const { category, search } = req.query as { category?: string; search?: string };
-    
+    const { category, search } = req.query as {
+      category?: string;
+      search?: string;
+    };
+
     let conditions: any[] = [];
     if (category && category !== "all") {
       conditions.push(eq(notesTable.category, category));
@@ -17,15 +20,17 @@ router.get("/notes", async (req, res) => {
         or(
           like(notesTable.title, `%${search}%`),
           like(notesTable.content, `%${search}%`),
-          like(notesTable.tags, `%${search}%`)
-        )
+          like(notesTable.tags, `%${search}%`),
+        ),
       );
     }
 
-    const notes = await db.select().from(notesTable)
+    const notes = await db
+      .select()
+      .from(notesTable)
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(notesTable.isPinned), desc(notesTable.updatedAt));
-    
+
     res.json(notes);
   } catch (err) {
     req.log.error({ err }, "Failed to get notes");
@@ -41,7 +46,9 @@ router.post("/notes", async (req, res) => {
       isPinned: req.body.isPinned ?? false,
     });
     if (!parsed.success) {
-      res.status(400).json({ error: "Invalid input", details: parsed.error.issues });
+      res
+        .status(400)
+        .json({ error: "Invalid input", details: parsed.error.issues });
       return;
     }
 
@@ -69,14 +76,20 @@ router.put("/notes/:id", async (req, res) => {
       isPinned: boolean;
       updatedAt: Date;
     }> = { updatedAt: new Date() };
-    
+
     if (req.body.title !== undefined) updateData.title = req.body.title;
     if (req.body.content !== undefined) updateData.content = req.body.content;
-    if (req.body.category !== undefined) updateData.category = req.body.category;
+    if (req.body.category !== undefined)
+      updateData.category = req.body.category;
     if (req.body.tags !== undefined) updateData.tags = req.body.tags;
-    if (req.body.isPinned !== undefined) updateData.isPinned = req.body.isPinned;
+    if (req.body.isPinned !== undefined)
+      updateData.isPinned = req.body.isPinned;
 
-    const [note] = await db.update(notesTable).set(updateData).where(eq(notesTable.id, id)).returning();
+    const [note] = await db
+      .update(notesTable)
+      .set(updateData)
+      .where(eq(notesTable.id, id))
+      .returning();
     if (!note) {
       res.status(404).json({ error: "Note not found" });
       return;
